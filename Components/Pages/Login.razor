@@ -1,0 +1,68 @@
+@page "/login"
+@page "/"
+@layout Layout.EmptyLayout
+@inject IUserService UserService
+@inject CustomAuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<div style="width: 100%; max-width: 1080px; padding: 24px;">
+    <MudPaper Elevation="3" Class="pa-8" Style="border-radius: 12px; width: 100%;">
+        <div class="text-center mb-6">
+            <MudIcon Icon="@Icons.Material.Filled.School" Size="Size.Large" Color="Color.Primary" Class="mb-2" Style="width: 64px; height: 64px;" />
+            <MudText Typo="Typo.h5" Style="font-weight: 700; color: #003087;">JRMSU Login</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Style="font-weight: 500;">Student Management System</MudText>
+        </div>
+
+        <MudTextField @bind-Value="_username" Label="Username" Variant="Variant.Outlined" Class="mb-4" />
+        <MudTextField @bind-Value="_password" Label="Password" Variant="Variant.Outlined" Class="mb-6"
+                      InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                      Adornment="Adornment.End" AdornmentIcon="@(_showPassword ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
+                      OnAdornmentClick="() => _showPassword = !_showPassword" />
+
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Class="mb-4" OnClick="PerformLogin">
+            Login
+        </MudButton>
+
+        <div class="text-center">
+            <MudText Typo="Typo.body2">
+                Don't have an account? <MudLink Href="/register" Color="Color.Primary">Register here</MudLink>
+            </MudText>
+        </div>
+    </MudPaper>
+</div>
+
+@code {
+    private string _username = string.Empty;
+    private string _password = string.Empty;
+    private bool _showPassword = false;
+
+    private async Task PerformLogin()
+    {
+        if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_password))
+        {
+            Snackbar.Add("Please enter username and password", Severity.Warning);
+            return;
+        }
+
+        var user = await UserService.LoginAsync(_username, _password);
+        if (user != null)
+        {
+            AuthProvider.MarkUserAsAuthenticated(user.Id, user.Username, user.Role);
+            Snackbar.Add("Login successful", Severity.Success);
+
+            if (user.Role == "Admin")
+            {
+                Navigation.NavigateTo("/dashboard");
+            }
+            else
+            {
+                Navigation.NavigateTo("/grades");
+            }
+        }
+        else
+        {
+            Snackbar.Add("Invalid username or password", Severity.Error);
+        }
+    }
+}

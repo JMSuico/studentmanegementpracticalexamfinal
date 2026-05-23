@@ -1,0 +1,50 @@
+@inherits LayoutComponentBase
+
+@* Empty layout for Login and Register pages — no sidebar, no nav *@
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<div class="empty-layout-container">
+    @Body
+</div>
+
+@code {
+    private readonly MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight()
+        {
+            Primary = "#003087",
+            Secondary = "#FFD700",
+            AppbarBackground = "#003087",
+            Background = "#f5f7fa",
+            Surface = "#ffffff",
+            TextPrimary = "#1a1a2e",
+            TextSecondary = "#555555"
+        },
+        PaletteDark = new PaletteDark()
+        {
+            Primary = "#4a90d9",
+            Secondary = "#FFD700"
+        },
+        Typography = new Typography()
+        {
+            Default = new DefaultTypography()
+            {
+                FontFamily = new[] { "Inter", "Helvetica", "Arial", "sans-serif" }
+            }
+        }
+    };
+}
+
+<style>
+    .empty-layout-container {
+        min-height: 100vh;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #003087 0%, #001a4d 50%, #000d26 100%);
+    }
+</style>

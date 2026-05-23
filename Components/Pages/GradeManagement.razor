@@ -1,0 +1,172 @@
+@page "/grades"
+@inject IGradeService GradeService
+@inject IStudentService StudentService
+@inject ISubjectService SubjectService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject CustomAuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <div class="d-flex justify-space-between align-center mb-4">
+        <MudText Typo="Typo.h4">Grades</MudText>
+        @if (_isAdmin)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddDialog">
+                Add Grade
+            </MudButton>
+        }
+    </div>
+
+    <MudTable Items="@_grades" Dense="true" Hover="true" Bordered="true" Striped="true">
+        <HeaderContent>
+            @if (_isAdmin)
+            {
+                <MudTh>Student</MudTh>
+            }
+            <MudTh>Subject</MudTh>
+            <MudTh>Midterm</MudTh>
+            <MudTh>Final</MudTh>
+            <MudTh>Remarks</MudTh>
+            @if (_isAdmin)
+            {
+                <MudTh Style="text-align:center;">Actions</MudTh>
+            }
+        </HeaderContent>
+        <RowTemplate>
+            @if (_isAdmin && context.Student != null)
+            {
+                <MudTd DataLabel="Student">@($"{context.Student.FirstName} {context.Student.LastName}")</MudTd>
+            }
+            <MudTd DataLabel="Subject">@(context.Subject?.SubjectName ?? "Unknown")</MudTd>
+            <MudTd DataLabel="Midterm">@context.Midterm</MudTd>
+            <MudTd DataLabel="Final">@context.Final</MudTd>
+            <MudTd DataLabel="Remarks">@context.Remarks</MudTd>
+            @if (_isAdmin)
+            {
+                <MudTd DataLabel="Actions" Style="text-align:center;">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small" OnClick="@(() => OpenEditDialog(context))" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => OpenDeleteDialog(context))" />
+                </MudTd>
+            }
+        </RowTemplate>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<Grade> _grades = new();
+    private List<Student> _students = new();
+    private List<Subject> _subjects = new();
+    private bool _isAdmin = false;
+    private int _currentStudentId = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var role = AuthProvider.GetCurrentUserRole();
+        if (string.IsNullOrEmpty(role))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+        _isAdmin = role == "Admin";
+
+        if (_isAdmin)
+        {
+            _students = await StudentService.GetAllAsync();
+            _subjects = await SubjectService.GetAllAsync();
+        }
+        else
+        {
+            int userId = AuthProvider.GetCurrentUserId();
+            var student = await StudentService.GetByUserIdAsync(userId);
+            if (student != null)
+            {
+                _currentStudentId = student.Id;
+            }
+        }
+
+        await LoadGrades();
+    }
+
+    private async Task LoadGrades()
+    {
+        if (_isAdmin)
+        {
+            _grades = await GradeService.GetAllAsync();
+        }
+        else if (_currentStudentId > 0)
+        {
+            _grades = await GradeService.GetByStudentIdAsync(_currentStudentId);
+        }
+    }
+
+    private async Task OpenAddDialog()
+    {
+        var parameters = new DialogParameters 
+        { 
+            ["IsEdit"] = false, 
+            ["GradeModel"] = new Grade(),
+            ["Students"] = _students,
+            ["Subjects"] = _subjects
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<Shared.GradeFormDialog>("Add Grade", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result!.Canceled)
+        {
+            var newGrade = (Grade)result.Data!;
+            await GradeService.AddAsync(newGrade);
+            Snackbar.Add("Grade added successfully", Severity.Success);
+            await LoadGrades();
+        }
+    }
+
+    private async Task OpenEditDialog(Grade grade)
+    {
+        var clone = new Grade
+        {
+            Id = grade.Id, StudentId = grade.StudentId, SubjectId = grade.SubjectId,
+            Midterm = grade.Midterm, Final = grade.Final, Remarks = grade.Remarks
+        };
+
+        var parameters = new DialogParameters 
+        { 
+            ["IsEdit"] = true, 
+            ["GradeModel"] = clone,
+            ["Students"] = _students,
+            ["Subjects"] = _subjects
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<Shared.GradeFormDialog>("Edit Grade", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result!.Canceled)
+        {
+            var updated = (Grade)result.Data!;
+            grade.StudentId = updated.StudentId;
+            grade.SubjectId = updated.SubjectId;
+            grade.Midterm = updated.Midterm;
+            grade.Final = updated.Final;
+            grade.Remarks = updated.Remarks;
+
+            await GradeService.UpdateAsync(grade);
+            Snackbar.Add("Grade updated successfully", Severity.Success);
+            await LoadGrades();
+        }
+    }
+
+    private async Task OpenDeleteDialog(Grade grade)
+    {
+        var parameters = new DialogParameters { ["ContentText"] = "Do you want to delete this grade record?" };
+        var dialog = await DialogService.ShowAsync<Shared.ConfirmDialog>("Delete Grade", parameters);
+        var result = await dialog.Result;
+
+        if (!result!.Canceled)
+        {
+            await GradeService.DeleteAsync(grade.Id);
+            Snackbar.Add("Grade deleted successfully", Severity.Success);
+            await LoadGrades();
+        }
+    }
+}

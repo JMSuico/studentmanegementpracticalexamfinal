@@ -1,0 +1,98 @@
+@page "/enrollments"
+@inject IEnrollmentService EnrollmentService
+@inject ISnackbar Snackbar
+@inject CustomAuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <div class="d-flex justify-space-between align-center mb-4">
+        <MudText Typo="Typo.h4">Enrollment Requests</MudText>
+    </div>
+
+    <MudTable Items="@_enrollments" Dense="true" Hover="true" Bordered="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Date</MudTh>
+            <MudTh>Student Name</MudTh>
+            <MudTh>Subject</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh Style="text-align:center;">Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Date">@context.EnrollmentDate.ToLocalTime().ToString("g")</MudTd>
+            <MudTd DataLabel="Student Name">@($"{context.Student?.FirstName} {context.Student?.LastName}")</MudTd>
+            <MudTd DataLabel="Subject">@context.Subject?.SubjectName</MudTd>
+            <MudTd DataLabel="Status">
+                <MudChip T="string" Color="@GetStatusColor(context.Status)" Size="Size.Small">@context.Status.ToString()</MudChip>
+            </MudTd>
+            <MudTd DataLabel="Actions" Style="text-align:center;">
+                @if (context.Status == StudentManagementSystem.Features.Data.Enums.EnrollmentStatus.Pending)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" Class="mr-2" OnClick="@(() => ApproveEnrollment(context.Id))">Approve</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="@(() => RejectEnrollment(context.Id))">Reject</MudButton>
+                }
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<Enrollment> _enrollments = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var role = AuthProvider.GetCurrentUserRole();
+        if (string.IsNullOrEmpty(role))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+        if (role != "Admin")
+        {
+            Navigation.NavigateTo("/dashboard");
+            return;
+        }
+
+        await LoadEnrollments();
+    }
+
+    private async Task LoadEnrollments()
+    {
+        // For admin, we show all enrollments so they can see history, 
+        // or we could show only pending. Let's show all, sorting pending first.
+        var all = await EnrollmentService.GetAllAsync();
+        _enrollments = all.OrderBy(e => e.Status != StudentManagementSystem.Features.Data.Enums.EnrollmentStatus.Pending)
+                          .ThenByDescending(e => e.EnrollmentDate)
+                          .ToList();
+    }
+
+    private async Task ApproveEnrollment(int id)
+    {
+        var success = await EnrollmentService.ApproveEnrollmentAsync(id);
+        if (success)
+        {
+            Snackbar.Add("Enrollment approved.", Severity.Success);
+            await LoadEnrollments();
+        }
+    }
+
+    private async Task RejectEnrollment(int id)
+    {
+        var success = await EnrollmentService.RejectEnrollmentAsync(id);
+        if (success)
+        {
+            Snackbar.Add("Enrollment rejected.", Severity.Warning);
+            await LoadEnrollments();
+        }
+    }
+
+    private Color GetStatusColor(StudentManagementSystem.Features.Data.Enums.EnrollmentStatus status)
+    {
+        return status switch
+        {
+            StudentManagementSystem.Features.Data.Enums.EnrollmentStatus.Pending => Color.Warning,
+            StudentManagementSystem.Features.Data.Enums.EnrollmentStatus.Approved => Color.Success,
+            StudentManagementSystem.Features.Data.Enums.EnrollmentStatus.Rejected => Color.Error,
+            _ => Color.Default
+        };
+    }
+}

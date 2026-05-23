@@ -1,0 +1,50 @@
+@* Dialog for Adding or Editing a Grade *@
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(IsEdit ? "Edit Grade" : "Add Grade")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudSelect T="int" @bind-Value="GradeModel.StudentId" Label="Student" Variant="Variant.Outlined" Class="mb-3" Required="true">
+            @foreach (var s in Students)
+            {
+                <MudSelectItem Value="@s.Id">@s.FirstName @s.LastName</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="int" @bind-Value="GradeModel.SubjectId" Label="Subject" Variant="Variant.Outlined" Class="mb-3" Required="true">
+            @foreach (var sub in Subjects)
+            {
+                <MudSelectItem Value="@sub.Id">@sub.SubjectCode - @sub.SubjectName</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField @bind-Value="GradeModel.Midterm" Label="Midterm" Variant="Variant.Outlined" Class="mb-3" Required="true" />
+        <MudNumericField @bind-Value="GradeModel.Final" Label="Final" Variant="Variant.Outlined" Class="mb-3" Required="true" />
+        <MudTextField @bind-Value="GradeModel.Remarks" Label="Remarks" Variant="Variant.Outlined" Class="mb-3" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">
+            @(IsEdit ? "Save Changes" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public Grade GradeModel { get; set; } = new();
+
+    [Parameter]
+    public bool IsEdit { get; set; } = false;
+
+    [Parameter]
+    public List<Student> Students { get; set; } = new();
+
+    [Parameter]
+    public List<Subject> Subjects { get; set; } = new();
+
+    private void Cancel() => MudDialog.Cancel();
+    private void Save() => MudDialog.Close(DialogResult.Ok(GradeModel));
+}

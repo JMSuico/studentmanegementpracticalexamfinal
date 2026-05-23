@@ -1,0 +1,118 @@
+@* Dialog for Editing Profile with Image Upload *@
+@using Microsoft.AspNetCore.Components.Forms
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Edit Profile</MudText>
+    </TitleContent>
+    <DialogContent>
+        <div class="d-flex flex-column align-center mb-4">
+            <MudAvatar Style="height: 100px; width: 100px;" Class="mb-2">
+                @if (_uploadedImageBytes != null)
+                {
+                    <MudImage Src="@($"data:{_contentType};base64,{Convert.ToBase64String(_uploadedImageBytes)}")" ObjectFit="ObjectFit.Cover" />
+                }
+                else
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" />
+                }
+            </MudAvatar>
+            <InputFile id="fileInput" OnChange="UploadFiles" hidden accept=".jpg, .jpeg, .png" />
+            <MudButton HtmlTag="label" for="fileInput" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload">
+                Upload Image
+            </MudButton>
+        </div>
+
+        <MudTextField @bind-Value="UserModel.FirstName" Label="First Name" Variant="Variant.Outlined" Class="mb-3" Required="true" />
+        <MudTextField @bind-Value="UserModel.MiddleName" Label="Middle Name" Variant="Variant.Outlined" Class="mb-3" />
+        <MudTextField @bind-Value="UserModel.LastName" Label="Last Name" Variant="Variant.Outlined" Class="mb-3" Required="true" />
+        <MudTextField @bind-Value="UserModel.Email" Label="Email" Variant="Variant.Outlined" Class="mb-3" InputType="InputType.Email" Required="true" />
+        <MudTextField @bind-Value="UserModel.Username" Label="Username" Variant="Variant.Outlined" Class="mb-3" Required="true" />
+        <MudTextField @bind-Value="_password" Label="Password" Variant="Variant.Outlined" Class="mb-3"
+                      InputType="@(_showPassword ? InputType.Text : InputType.Password)" Required="true"
+                      Adornment="Adornment.End" AdornmentIcon="@(_showPassword ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
+                      OnAdornmentClick="() => _showPassword = !_showPassword" />
+        <MudTextField @bind-Value="_confirmPassword" Label="Confirm Password" Variant="Variant.Outlined" Class="mb-3"
+                      InputType="@(_showConfirm ? InputType.Text : InputType.Password)" Required="true"
+                      Adornment="Adornment.End" AdornmentIcon="@(_showConfirm ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
+                      OnAdornmentClick="() => _showConfirm = !_showConfirm" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">Save Changes</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public User UserModel { get; set; } = new();
+
+    [Parameter]
+    public byte[]? ExistingImage { get; set; }
+
+    [Parameter]
+    public string? ExistingContentType { get; set; }
+
+    private byte[]? _uploadedImageBytes;
+    private string _contentType = string.Empty;
+    private string _fileName = string.Empty;
+
+    private string _password = string.Empty;
+    private string _confirmPassword = string.Empty;
+    private bool _showPassword = false;
+    private bool _showConfirm = false;
+
+    protected override void OnInitialized()
+    {
+        _password = UserModel.Password;
+        _confirmPassword = UserModel.Password;
+
+        if (ExistingImage != null)
+        {
+            _uploadedImageBytes = ExistingImage;
+            _contentType = ExistingContentType ?? "image/jpeg";
+        }
+    }
+
+    private async Task UploadFiles(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file != null)
+        {
+            _contentType = file.ContentType;
+            _fileName = file.Name;
+            using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024); // 5 MB max
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            _uploadedImageBytes = ms.ToArray();
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        if (_password != _confirmPassword) return; // Simple validation
+        UserModel.Password = _password;
+
+        var result = new ProfileEditResult
+        {
+            User = UserModel,
+            ImageBytes = _uploadedImageBytes,
+            ContentType = _contentType,
+            FileName = _fileName
+        };
+        MudDialog.Close(DialogResult.Ok(result));
+    }
+
+    public class ProfileEditResult
+    {
+        public User User { get; set; } = null!;
+        public byte[]? ImageBytes { get; set; }
+        public string ContentType { get; set; } = string.Empty;
+        public string FileName { get; set; } = string.Empty;
+    }
+}

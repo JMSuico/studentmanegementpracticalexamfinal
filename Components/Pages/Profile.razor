@@ -1,0 +1,121 @@
+@page "/profile"
+@inject IUserService UserService
+@inject IProfileImageService ProfileImageService
+@inject CustomAuthenticationStateProvider AuthProvider
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-4">My Profile</MudText>
+
+    @if (_user != null)
+    {
+        <MudCard Elevation="3" Class="pa-6">
+            <div class="d-flex align-center mb-6">
+                <MudAvatar Style="height: 120px; width: 120px;" Class="mr-6">
+                    @if (_profileImage != null)
+                    {
+                        <MudImage Src="@($"data:{_profileImage.ContentType};base64,{Convert.ToBase64String(_profileImage.ImageData)}")" ObjectFit="ObjectFit.Cover" />
+                    }
+                    else
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" />
+                    }
+                </MudAvatar>
+                <div>
+                    <MudText Typo="Typo.h5" Style="font-weight:bold;">@($"{_user.FirstName} {_user.MiddleName} {_user.LastName}".Trim())</MudText>
+                    <MudText Typo="Typo.subtitle1" Color="Color.Secondary">@_user.Role</MudText>
+                </div>
+                <MudSpacer />
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="OpenEditDialog">
+                    Edit Profile
+                </MudButton>
+            </div>
+
+            <MudDivider Class="mb-4" />
+
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Username</MudText>
+                    <MudText Typo="Typo.body1">@_user.Username</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Email</MudText>
+                    <MudText Typo="Typo.body1">@_user.Email</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Account Created</MudText>
+                    <MudText Typo="Typo.body1">@_user.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</MudText>
+                </MudItem>
+            </MudGrid>
+        </MudCard>
+    }
+</MudContainer>
+
+@code {
+    private User? _user;
+    private ProfileImage? _profileImage;
+    private int _userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _userId = AuthProvider.GetCurrentUserId();
+        if (_userId == 0)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+        await LoadProfile();
+    }
+
+    private async Task LoadProfile()
+    {
+        _user = await UserService.GetByIdAsync(_userId);
+        _profileImage = await ProfileImageService.GetByUserIdAsync(_userId);
+    }
+
+    private async Task OpenEditDialog()
+    {
+        if (_user == null) return;
+
+        var clone = new User
+        {
+            Id = _user.Id, Role = _user.Role, FirstName = _user.FirstName, MiddleName = _user.MiddleName,
+            LastName = _user.LastName, Email = _user.Email, Username = _user.Username, Password = _user.Password
+        };
+
+        var parameters = new DialogParameters 
+        { 
+            ["UserModel"] = clone,
+            ["ExistingImage"] = _profileImage?.ImageData,
+            ["ExistingContentType"] = _profileImage?.ContentType
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<Shared.ProfileEditDialog>("Edit Profile", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result!.Canceled)
+        {
+            var res = (Shared.ProfileEditDialog.ProfileEditResult)result.Data!;
+            
+            // Update User text fields
+            _user.FirstName = res.User.FirstName;
+            _user.MiddleName = res.User.MiddleName;
+            _user.LastName = res.User.LastName;
+            _user.Email = res.User.Email;
+            _user.Username = res.User.Username;
+            _user.Password = res.User.Password;
+            await UserService.UpdateAsync(_user);
+
+            // Update Image if provided
+            if (res.ImageBytes != null)
+            {
+                await ProfileImageService.SaveAsync(_userId, res.ImageBytes, res.ContentType, res.FileName);
+            }
+
+            Snackbar.Add("Profile updated successfully", Severity.Success);
+            await LoadProfile();
+        }
+    }
+}

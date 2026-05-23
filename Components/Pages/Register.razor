@@ -1,0 +1,149 @@
+@page "/register"
+@layout Layout.EmptyLayout
+@inject IUserService UserService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<div style="width: 100%; max-width: 1080px; padding: 24px;">
+    <MudPaper Elevation="3" Class="pa-8" Style="border-radius: 12px; width: 100%;">
+        <div class="text-center mb-6">
+            <MudText Typo="Typo.h5" Style="font-weight: 700; color: #003087;">Register Account</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Style="font-weight: 500;">Step @_currentPhase of 3</MudText>
+        </div>
+
+        <MudCarousel TData="object" @bind-SelectedIndex="_currentPhaseIndex" AutoCycle="false" ShowArrows="false" ShowBullets="false" Style="height: 550px;" EnableSwipeGesture="false">
+            
+            @* Phase 1: Select User Role *@
+            <MudCarouselItem>
+                <div class="d-flex flex-column h-100">
+                    <div style="flex-grow: 1; overflow-y: auto; padding-right: 10px;">
+                        <MudText Typo="Typo.h6" Class="mb-4">Select User Type</MudText>
+                        <MudTabs @bind-ActivePanelIndex="_activeTabIndex" Centered="true" Rounded="true" ApplyEffectsToContainer="true">
+                            <MudTabPanel Text="Admin" Icon="@Icons.Material.Filled.AdminPanelSettings" />
+                            <MudTabPanel Text="Student" Icon="@Icons.Material.Filled.School" />
+                        </MudTabs>
+                    </div>
+                    <div class="d-flex justify-space-between mt-4">
+                        <MudButton Href="/login" Variant="Variant.Text">Back to Login</MudButton>
+                        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="NextPhase">Next</MudButton>
+                    </div>
+                </div>
+            </MudCarouselItem>
+
+            @* Phase 2: Personal Information *@
+            <MudCarouselItem>
+                <div class="d-flex flex-column h-100">
+                    <div style="flex-grow: 1; overflow-y: auto; padding-right: 10px;">
+                        <MudText Typo="Typo.h6" Class="mb-4">Personal Information</MudText>
+                        <MudTextField @bind-Value="_user.FirstName" Label="First Name" Variant="Variant.Outlined" Class="mb-3" />
+                        <MudTextField @bind-Value="_user.MiddleName" Label="Middle Name" Variant="Variant.Outlined" Class="mb-3" />
+                        <MudTextField @bind-Value="_user.LastName" Label="Last Name" Variant="Variant.Outlined" Class="mb-3" />
+                        <MudTextField @bind-Value="_user.Email" Label="Email" Variant="Variant.Outlined" Class="mb-3" InputType="InputType.Email" />
+                        
+                        @if (_activeTabIndex == 1) // Student
+                        {
+                            <MudSelect T="string" @bind-Value="_student.Year" Label="Year" Variant="Variant.Outlined" Class="mb-3">
+                                <MudSelectItem Value="@("1st Year")">1st Year</MudSelectItem>
+                                <MudSelectItem Value="@("2nd Year")">2nd Year</MudSelectItem>
+                                <MudSelectItem Value="@("3rd Year")">3rd Year</MudSelectItem>
+                                <MudSelectItem Value="@("4th Year")">4th Year</MudSelectItem>
+                            </MudSelect>
+                            <MudSelect T="string" @bind-Value="_student.Section" Label="Section/Block" Variant="Variant.Outlined" Class="mb-3">
+                                <MudSelectItem Value="@("A")">A</MudSelectItem>
+                                <MudSelectItem Value="@("B")">B</MudSelectItem>
+                                <MudSelectItem Value="@("C")">C</MudSelectItem>
+                                <MudSelectItem Value="@("D")">D</MudSelectItem>
+                                <MudSelectItem Value="@("E")">E</MudSelectItem>
+                                <MudSelectItem Value="@("F")">F</MudSelectItem>
+                            </MudSelect>
+                        }
+                    </div>
+                    <div class="d-flex justify-space-between mt-4">
+                        <MudButton Variant="Variant.Text" OnClick="PrevPhase">Previous</MudButton>
+                        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="NextPhase">Next</MudButton>
+                    </div>
+                </div>
+            </MudCarouselItem>
+
+            @* Phase 3: Credentials *@
+            <MudCarouselItem>
+                <div class="d-flex flex-column h-100">
+                    <div style="flex-grow: 1; overflow-y: auto; padding-right: 10px;">
+                        <MudText Typo="Typo.h6" Class="mb-4">Account Credentials</MudText>
+                        <MudTextField @bind-Value="_user.Username" Label="Username" Variant="Variant.Outlined" Class="mb-3" />
+                        <MudTextField @bind-Value="_password" Label="Password" Variant="Variant.Outlined" Class="mb-3"
+                                      InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                                      Adornment="Adornment.End" AdornmentIcon="@(_showPassword ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
+                                      OnAdornmentClick="() => _showPassword = !_showPassword" />
+                        <MudTextField @bind-Value="_confirmPassword" Label="Confirm Password" Variant="Variant.Outlined" Class="mb-3"
+                                      InputType="@(_showConfirm ? InputType.Text : InputType.Password)"
+                                      Adornment="Adornment.End" AdornmentIcon="@(_showConfirm ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
+                                      OnAdornmentClick="() => _showConfirm = !_showConfirm" />
+                    </div>
+                    <div class="d-flex justify-space-between mt-4">
+                        <MudButton Variant="Variant.Text" OnClick="PrevPhase">Previous</MudButton>
+                        <MudButton Color="Color.Success" Variant="Variant.Filled" OnClick="SubmitRegistration">Create Account</MudButton>
+                    </div>
+                </div>
+            </MudCarouselItem>
+
+        </MudCarousel>
+    </MudPaper>
+</div>
+
+@code {
+    private int _currentPhaseIndex = 0;
+    private int _currentPhase => _currentPhaseIndex + 1;
+    private int _activeTabIndex = 0; // 0 = Admin, 1 = Student
+
+    private User _user = new();
+    private Student _student = new();
+    private string _password = string.Empty;
+    private string _confirmPassword = string.Empty;
+    private bool _showPassword = false;
+    private bool _showConfirm = false;
+
+    private void NextPhase()
+    {
+        if (_currentPhaseIndex < 2) _currentPhaseIndex++;
+    }
+
+    private void PrevPhase()
+    {
+        if (_currentPhaseIndex > 0) _currentPhaseIndex--;
+    }
+
+    private async Task SubmitRegistration()
+    {
+        if (string.IsNullOrWhiteSpace(_password) || _password != _confirmPassword)
+        {
+            Snackbar.Add("Passwords do not match or are empty.", Severity.Error);
+            return;
+        }
+
+        _user.Password = _password;
+        _user.Role = _activeTabIndex == 0 ? "Admin" : "Student";
+
+        // Map student info
+        if (_activeTabIndex == 1)
+        {
+            _student.FirstName = _user.FirstName;
+            _student.MiddleName = _user.MiddleName;
+            _student.LastName = _user.LastName;
+            _student.Email = _user.Email;
+        }
+
+        Student? studentToRegister = _activeTabIndex == 1 ? _student : null;
+
+        var success = await UserService.RegisterAsync(_user, studentToRegister);
+        if (success)
+        {
+            Snackbar.Add("Registration successful!", Severity.Success);
+            Navigation.NavigateTo("/login");
+        }
+        else
+        {
+            Snackbar.Add("Username already exists.", Severity.Error);
+        }
+    }
+}

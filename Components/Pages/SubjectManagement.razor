@@ -1,0 +1,157 @@
+@page "/subjects"
+@inject ISubjectService SubjectService
+@inject IEnrollmentService EnrollmentService
+@inject IStudentService StudentService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject CustomAuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <div class="d-flex justify-space-between align-center mb-4">
+        <MudText Typo="Typo.h4">Subjects</MudText>
+        @if (_isAdmin)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddDialog">
+                Add Subject
+            </MudButton>
+        }
+    </div>
+
+    <MudTable Items="@_subjects" Dense="true" Hover="true" Bordered="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Code</MudTh>
+            <MudTh>Name</MudTh>
+            <MudTh>Units</MudTh>
+            <MudTh>Description</MudTh>
+            <MudTh Style="text-align:center;">Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Code">@context.SubjectCode</MudTd>
+            <MudTd DataLabel="Name">@context.SubjectName</MudTd>
+            <MudTd DataLabel="Units">@context.Units</MudTd>
+            <MudTd DataLabel="Description">@context.Description</MudTd>
+            <MudTd DataLabel="Actions" Style="text-align:center;">
+                @if (_isAdmin)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small" OnClick="@(() => OpenEditDialog(context))" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => OpenDeleteDialog(context))" />
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="@(() => EnrollSubject(context))">Enroll</MudButton>
+                }
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<Subject> _subjects = new();
+    private bool _isAdmin = false;
+    private int _studentId = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var role = AuthProvider.GetCurrentUserRole();
+        if (string.IsNullOrEmpty(role))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+        _isAdmin = role == "Admin";
+
+        if (!_isAdmin)
+        {
+            int userId = AuthProvider.GetCurrentUserId();
+            var student = await StudentService.GetByUserIdAsync(userId);
+            if (student != null)
+            {
+                _studentId = student.Id;
+            }
+        }
+
+        await LoadSubjects();
+    }
+
+    private async Task LoadSubjects()
+    {
+        _subjects = await SubjectService.GetAllAsync();
+    }
+
+    private async Task OpenAddDialog()
+    {
+        var parameters = new DialogParameters { ["IsEdit"] = false, ["SubjectModel"] = new Subject() };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<Shared.SubjectFormDialog>("Add Subject", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result!.Canceled)
+        {
+            var newSubject = (Subject)result.Data!;
+            await SubjectService.AddAsync(newSubject);
+            Snackbar.Add("Subject added successfully", Severity.Success);
+            await LoadSubjects();
+        }
+    }
+
+    private async Task OpenEditDialog(Subject subject)
+    {
+        var clone = new Subject
+        {
+            Id = subject.Id, SubjectCode = subject.SubjectCode, SubjectName = subject.SubjectName,
+            Description = subject.Description, Units = subject.Units
+        };
+
+        var parameters = new DialogParameters { ["IsEdit"] = true, ["SubjectModel"] = clone };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<Shared.SubjectFormDialog>("Edit Subject", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result!.Canceled)
+        {
+            var updated = (Subject)result.Data!;
+            subject.SubjectCode = updated.SubjectCode;
+            subject.SubjectName = updated.SubjectName;
+            subject.Description = updated.Description;
+            subject.Units = updated.Units;
+
+            await SubjectService.UpdateAsync(subject);
+            Snackbar.Add("Subject updated successfully", Severity.Success);
+            await LoadSubjects();
+        }
+    }
+
+    private async Task OpenDeleteDialog(Subject subject)
+    {
+        var parameters = new DialogParameters { ["ContentText"] = $"Do you want to delete {subject.SubjectCode}?" };
+        var dialog = await DialogService.ShowAsync<Shared.ConfirmDialog>("Delete Subject", parameters);
+        var result = await dialog.Result;
+
+        if (!result!.Canceled)
+        {
+            await SubjectService.DeleteAsync(subject.Id);
+            Snackbar.Add("Subject deleted successfully", Severity.Success);
+            await LoadSubjects();
+        }
+    }
+
+    private async Task EnrollSubject(Subject subject)
+    {
+        if (_studentId == 0)
+        {
+            Snackbar.Add("Student profile not found.", Severity.Error);
+            return;
+        }
+
+        var success = await EnrollmentService.RequestEnrollmentAsync(_studentId, subject.Id);
+        if (success)
+        {
+            Snackbar.Add($"Enrollment request for {subject.SubjectName} sent (Pending Approval).", Severity.Info);
+        }
+        else
+        {
+            Snackbar.Add($"You have already requested or are enrolled in {subject.SubjectName}.", Severity.Warning);
+        }
+    }
+}

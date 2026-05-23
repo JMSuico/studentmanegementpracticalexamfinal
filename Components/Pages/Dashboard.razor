@@ -1,0 +1,72 @@
+@page "/dashboard"
+@inject IUserService UserService
+@inject IStudentService StudentService
+@inject ISubjectService SubjectService
+@inject CustomAuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-4">Dashboard</MudText>
+
+    @if (_role == "Admin")
+    {
+        <MudGrid>
+            <MudItem xs="12" sm="6" md="4">
+                <MudPaper Elevation="2" Class="pa-4 text-center">
+                    <MudIcon Icon="@Icons.Material.Filled.People" Color="Color.Primary" Size="Size.Large" Class="mb-2" />
+                    <MudText Typo="Typo.h5">@_studentCount</MudText>
+                    <MudText Typo="Typo.subtitle1">Total Students</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
+                <MudPaper Elevation="2" Class="pa-4 text-center">
+                    <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" Color="Color.Secondary" Size="Size.Large" Class="mb-2" />
+                    <MudText Typo="Typo.h5">@_adminCount</MudText>
+                    <MudText Typo="Typo.subtitle1">Total Admins</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
+                <MudPaper Elevation="2" Class="pa-4 text-center">
+                    <MudIcon Icon="@Icons.Material.Filled.MenuBook" Color="Color.Info" Size="Size.Large" Class="mb-2" />
+                    <MudText Typo="Typo.h5">@_subjectCount</MudText>
+                    <MudText Typo="Typo.subtitle1">Total Subjects</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+    else if (_role == "Student")
+    {
+        <MudAlert Severity="Severity.Info" Class="mt-4">
+            Welcome to the JRMSU Student Management System! Please use the navigation menu to view your grades or enroll in subjects.
+        </MudAlert>
+    }
+</MudContainer>
+
+@code {
+    private string _role = string.Empty;
+    private int _studentCount = 0;
+    private int _adminCount = 0;
+    private int _subjectCount = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _role = AuthProvider.GetCurrentUserRole();
+        if (string.IsNullOrEmpty(_role))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        if (_role == "Admin")
+        {
+            var students = await StudentService.GetAllAsync();
+            _studentCount = students.Count;
+
+            var users = await UserService.GetAllAsync();
+            _adminCount = users.Count(u => u.Role == "Admin");
+
+            var subjects = await SubjectService.GetAllAsync();
+            _subjectCount = subjects.Count;
+        }
+    }
+}

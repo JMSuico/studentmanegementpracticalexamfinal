@@ -1,0 +1,56 @@
+@inject CustomAuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+@inject IDialogService DialogService
+
+<MudNavMenu Color="Color.Secondary" Class="py-2">
+    <MudNavLink Href="/dashboard" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
+
+    @if (_role == "Admin")
+    {
+        <MudNavGroup Title="Management" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="true">
+            <MudNavLink Href="/users" Icon="@Icons.Material.Filled.People">Users</MudNavLink>
+            <MudNavLink Href="/subjects" Icon="@Icons.Material.Filled.MenuBook">Subjects</MudNavLink>
+            <MudNavLink Href="/enrollments" Icon="@Icons.Material.Filled.AssignmentTurnedIn">Enrollments</MudNavLink>
+        </MudNavGroup>
+    }
+
+    <MudNavGroup Title="Academic" Icon="@Icons.Material.Filled.School" Expanded="true">
+        <MudNavLink Href="/grades" Icon="@Icons.Material.Filled.Grading">Grades</MudNavLink>
+        @if (_role == "Student")
+        {
+            <MudNavLink Href="/subjects" Icon="@Icons.Material.Filled.MenuBook">Enroll Subject</MudNavLink>
+        }
+    </MudNavGroup>
+
+    <MudNavLink Href="/profile" Icon="@Icons.Material.Filled.AccountCircle">Profile</MudNavLink>
+
+    <MudNavLink Icon="@Icons.Material.Filled.Logout" OnClick="Logout"
+                Style="color:#ff6b6b; margin-top:auto;">Logout</MudNavLink>
+</MudNavMenu>
+
+@code {
+    private string _role = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _role = AuthProvider.GetCurrentUserRole();
+    }
+
+    private async Task Logout()
+    {
+        var parameters = new DialogParameters
+        {
+            ["ContentText"] = "Do you want to Logout?",
+            ["ConfirmButtonText"] = "Logout"
+        };
+        
+        var dialog = await DialogService.ShowAsync<Shared.ConfirmDialog>("Confirm", parameters);
+        var result = await dialog.Result;
+
+        if (!result!.Canceled)
+        {
+            AuthProvider.MarkUserAsLoggedOut();
+            Navigation.NavigateTo("/login");
+        }
+    }
+}

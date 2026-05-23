@@ -1,0 +1,33 @@
+@* Dialog for Adding or Editing a Subject *@
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(IsEdit ? "Edit Subject" : "Add Subject")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudTextField @bind-Value="SubjectModel.SubjectCode" Label="Subject Code" Variant="Variant.Outlined" Class="mb-3" Required="true" />
+        <MudTextField @bind-Value="SubjectModel.SubjectName" Label="Subject Name" Variant="Variant.Outlined" Class="mb-3" Required="true" />
+        <MudTextField @bind-Value="SubjectModel.Description" Label="Description" Variant="Variant.Outlined" Class="mb-3" Lines="3" />
+        <MudNumericField @bind-Value="SubjectModel.Units" Label="Units" Variant="Variant.Outlined" Class="mb-3" Required="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">
+            @(IsEdit ? "Save Changes" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public Subject SubjectModel { get; set; } = new();
+
+    [Parameter]
+    public bool IsEdit { get; set; } = false;
+
+    private void Cancel() => MudDialog.Cancel();
+    private void Save() => MudDialog.Close(DialogResult.Ok(SubjectModel));
+}
